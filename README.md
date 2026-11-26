@@ -50,8 +50,25 @@ Bentuk lain yang juga diterima: `"data"` berupa array, objek tanpa pembungkus `d
 | `speed` | tidak | Kecepatan (km/h, dibulatkan) |
 | `angle` | tidak | Arah (derajat) |
 | `satellites` | tidak | Jumlah satelit |
-| `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID 1–4) |
+| `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID 1–4), lihat [Digital input](#digital-input-io1io4) |
 | `flag`, `rs232`, `rs485` | tidak | Belum disimpan |
+
+#### Digital input `io1`–`io4`
+
+Tiap `io` = satu kabel input digital di alat, disambung ke saklar/sensor di kendaraan.
+Nilai `0` = mati / tertutup / tidak ada tegangan, `1` = nyala / terbuka / ada tegangan.
+Kabel mana disambung ke apa ditentukan saat pemasangan: **tanyakan ke teknisi / vendor alat**,
+tidak bisa dibaca dari datanya.
+
+| Field | Disimpan sebagai | Dipakai backend & dashboard sekarang | Contoh sambungan |
+|---|---|---|---|
+| `io1` | DIN1 (AVL ID 1) | Disimpan, tampil di data mentah. Belum ada event | ACC / kunci kontak (ignition), tombol darurat |
+| `io2` | DIN2 (AVL ID 2) | Event "Input 2 aktif / nonaktif" (`internal/tracker/events.go`), kartu **Pintu bak (DIN2)** Terbuka/Tertutup | Saklar pintu bak, dump body naik/turun |
+| `io3` | DIN3 (AVL ID 3) | Event "Input 3 aktif / nonaktif", kartu **Input 3 (DIN3)** | PTO / hidrolik, pintu kabin, sabuk pengaman |
+| `io4` | DIN4 (AVL ID 4) | Disimpan saja (belum ada di `pkg/teltonika/iomap.go`) | Input tambahan bebas |
+
+Contoh sambungan di atas mengikuti pola pemasangan FMC150 di proyek ini, bukan aturan pasti.
+Kalau `io2` di alat JSON tidak disambung ke pintu bak, label "Pintu bak" di dashboard akan salah.
 
 Balasan server, satu baris per objek:
 

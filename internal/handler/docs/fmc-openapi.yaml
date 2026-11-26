@@ -59,8 +59,28 @@ info:
     | `epoch` | tidak | Waktu GPS, detik atau milidetik. Kosong = waktu server |
     | `altitude`, `speed` | tidak | Meter, km/h (dibulatkan) |
     | `angle`, `satellites` | tidak | Arah (derajat), jumlah satelit |
-    | `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID `1`–`4`) |
+    | `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID `1`–`4`), lihat **Digital input** di bawah |
     | `flag`, `rs232`, `rs485` | tidak | Diterima, belum disimpan |
+
+    ### Digital input `io1`–`io4`
+    Tiap `io` = satu kabel input digital di alat, disambung ke saklar/sensor di kendaraan.
+    Nilai `0` = mati / tertutup / tidak ada tegangan, `1` = nyala / terbuka / ada tegangan.
+    Kabel mana disambung ke apa ditentukan saat pemasangan: **tanyakan ke teknisi / vendor alat**,
+    tidak bisa dibaca dari datanya.
+
+    | Field | Disimpan sebagai | Dipakai backend & dashboard sekarang | Contoh sambungan |
+    |---|---|---|---|
+    | `io1` | DIN1 (AVL ID `1`) | Disimpan, tampil di data mentah. Belum ada event | ACC / kunci kontak (ignition), tombol darurat |
+    | `io2` | DIN2 (AVL ID `2`) | Event "Input 2 aktif / nonaktif", kartu **Pintu bak (DIN2)** Terbuka/Tertutup | Saklar pintu bak, dump body naik/turun |
+    | `io3` | DIN3 (AVL ID `3`) | Event "Input 3 aktif / nonaktif", kartu **Input 3 (DIN3)** | PTO / hidrolik, pintu kabin, sabuk pengaman |
+    | `io4` | DIN4 (AVL ID `4`) | Disimpan saja | Input tambahan bebas |
+
+    Contoh sambungan di atas mengikuti pola pemasangan FMC150 di proyek ini, bukan aturan pasti.
+    Kalau `io2` di alat JSON tidak disambung ke pintu bak, label "Pintu bak" di dashboard akan salah.
+
+    **Ignition belum dipetakan.** Trip, jam mesin dan status "mesin nyala" bergantung ke Ignition
+    (AVL `239`). Jalur JSON belum mengisi `239`, jadi fitur itu belum jalan untuk alat JSON sampai
+    `io` yang tersambung ke ACC dipetakan di `jsonRecord.toAvl`.
 
     Server membalas **satu baris JSON per objek**: `{"status":"ok","saved":1}` atau
     `{"status":"error","error":"..."}` (skema **JsonTrackerReply**). `saved: 0` = record yang sama
@@ -518,10 +538,38 @@ components:
         speed: { type: number, description: km/h, example: 0.06 }
         angle: { type: number, description: derajat 0-359 }
         satellites: { type: integer }
-        io1: { type: number, description: "DIN1 (AVL ID 1)", example: 0 }
-        io2: { type: number, description: "DIN2 (AVL ID 2)", example: 1 }
-        io3: { type: number, description: "DIN3 (AVL ID 3)", example: 1 }
-        io4: { type: number, description: "DIN4 (AVL ID 4)", example: 1 }
+        io1:
+          type: number
+          enum: [0, 1]
+          description: |
+            Digital input 1 -> DIN1 (AVL ID 1). 0 = mati/tertutup, 1 = nyala/terbuka.
+            Contoh sambungan: ACC / kunci kontak, tombol darurat.
+            Sekarang: disimpan dan tampil di data mentah, belum ada event.
+          example: 0
+        io2:
+          type: number
+          enum: [0, 1]
+          description: |
+            Digital input 2 -> DIN2 (AVL ID 2). 0 = mati/tertutup, 1 = nyala/terbuka.
+            Contoh sambungan: saklar pintu bak, dump body naik/turun.
+            Sekarang: event "Input 2 aktif/nonaktif" dan kartu "Pintu bak (DIN2)" di dashboard.
+          example: 1
+        io3:
+          type: number
+          enum: [0, 1]
+          description: |
+            Digital input 3 -> DIN3 (AVL ID 3). 0 = mati/tertutup, 1 = nyala/terbuka.
+            Contoh sambungan: PTO / hidrolik, pintu kabin, sabuk pengaman.
+            Sekarang: event "Input 3 aktif/nonaktif" dan kartu "Input 3 (DIN3)" di dashboard.
+          example: 1
+        io4:
+          type: number
+          enum: [0, 1]
+          description: |
+            Digital input 4 -> DIN4 (AVL ID 4). 0 = mati/tertutup, 1 = nyala/terbuka.
+            Contoh sambungan: input tambahan bebas.
+            Sekarang: disimpan saja.
+          example: 1
         flag: { description: Diterima, belum disimpan, example: "1" }
         rs232: { type: string, description: Diterima, belum disimpan }
         rs485: { type: string, description: Diterima, belum disimpan }

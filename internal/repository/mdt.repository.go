@@ -44,6 +44,8 @@ type MdtRepository interface {
 	Operators(ctx context.Context) ([]dto.MdtOperator, error)
 	// Duty: the unit's assignment in an active shift, else in the next planned one.
 	Duty(ctx context.Context, imei string) (*dto.MdtDuty, error)
+	// ActiveDutyUnits: DT yang punya penugasan terbuka di shift aktif (untuk status otomatis).
+	ActiveDutyUnits(ctx context.Context) ([]string, error)
 }
 
 type mdtRepository struct {
@@ -400,6 +402,26 @@ func (r *mdtRepository) Duty(ctx context.Context, imei string) (*dto.MdtDuty, er
 		return nil, err
 	}
 	return &d, nil
+}
+
+func (r *mdtRepository) ActiveDutyUnits(ctx context.Context) ([]string, error) {
+	rows, err := database.RawQueryContext(ctx, r.db, `SELECT DISTINCT a.imei FROM assignments a
+		JOIN shifts sh ON sh.id = a.shift_id AND sh.deleted_at IS NULL AND sh.status = 'active'
+		JOIN devices dv ON dv.imei = a.imei AND dv.unit_type = 'DT'
+		WHERE a.end_at IS NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []string{}
+	for rows.Next() {
+		var imei string
+		if err := rows.Scan(&imei); err != nil {
+			return nil, err
+		}
+		out = append(out, imei)
+	}
+	return out, rows.Err()
 }
 
 // perUnit: target fleet dibagi rata ke DT fleet itu (1 desimal). n < 1 dianggap 1.

@@ -61,7 +61,7 @@ func Router(ctx context.Context, cfg *config.Config, db *sql.DB) (*gin.Engine, e
 	}
 	router := routing.New(cfg.Routing.Enabled, cfg.Routing.OSRMURL, cfg.Routing.TruckFactor, routing.NewRoadGraph(cfg.Routing.OverpassURL, cfg.App.DataDir).WithStore(roadRepo))
 	shiftScheduler := scheduler.New(shiftRepo, siteRepo, tripRepo, deviceRepo, driverRepo, liveTracker).WithVisits(visitRepo).WithMdt(mdtRepo).WithLocation(cfg.Report.Location).
-		WithSpeedZones(speedZoneRepo)
+		WithSpeedZones(speedZoneRepo).WithFeatures(featureRepo)
 
 	// Usecases & handlers
 	userUsecase := usecase.NewUserUsecase(userRepo, roleRepo, &cfg.JWT)

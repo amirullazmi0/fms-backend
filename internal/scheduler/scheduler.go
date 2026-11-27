@@ -35,8 +35,8 @@ const (
 	// extraLoadMs: a unit returning to / loading at front loading when the shift closed must leave
 	// front loading within this long to still finish one more ritase (repository.FinishingTrip).
 	extraLoadMs = 3600_000
-	recomputeMs   = 5 * 60_000
-	recordLimit   = 200000
+	recomputeMs = 5 * 60_000
+	recordLimit = 200000
 )
 
 type Scheduler struct {
@@ -67,6 +67,10 @@ type Scheduler struct {
 	zones         repository.SpeedZoneRepository // optional: live overspeed alert
 	overspeedAt   map[string]int64               // imei|zone → last alert
 	lastOverspeed int64
+
+	features repository.FeatureRepository // optional: status otomatis (A2) dari menu Fitur
+	autoPend map[string]autoPending       // imei -> aktivitas baru yang sedang ditahan
+	lastAuto int64
 }
 
 type lateRange struct{ from, to int64 }
@@ -429,6 +433,7 @@ func (s *Scheduler) tick(ctx context.Context) {
 	s.checkQueues(ctx, now)
 	s.checkBreaks(ctx, now)
 	s.checkOverspeed(ctx, now)
+	s.checkAutoStatus(ctx, now)
 
 	// Safety net: a stay can only be "inside" while its shift runs.
 	if s.visits != nil {

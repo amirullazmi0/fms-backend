@@ -88,4 +88,3 @@ func (s *Scheduler) checkBreaks(ctx context.Context, now int64) {
 		s.tracker.Changed("unit_status")
 	}
 }
-

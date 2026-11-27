@@ -44,7 +44,7 @@ info:
     Satu atau beberapa objek per koneksi (boleh dipisah newline); boleh buka-tutup koneksi tiap kirim.
 
     ```json
-    {"data":{"epoch":1794556916,"device_id":"864275070000001","latitude":-6.190866,"longitude":106.764735,
+    {"data":{"epoch":1794556916,"imei":"864275070000001","device_id":"50010","latitude":-6.190866,"longitude":106.764735,
              "altitude":62.1,"speed":24,"angle":180,"satellites":11,
              "ignition":1,"io1":1,"io2":0,"io3":0,"io4":0,
              "io":{"66":27400,"67":4080,"16":152340500,
@@ -57,7 +57,8 @@ info:
 
     | Field | Wajib | Arti |
     |---|---|---|
-    | `device_id` | ya | ID alat: angka/string, `A-Z a-z 0-9 _ -`, maks 32 karakter. Kalau data berasal dari tracker Teltonika di unit: **pakai IMEI tracker** |
+    | `imei` | **ya** | IMEI tracker di unit (15 digit, angka atau teks). Dipakai sebagai **ID unit** di FMS, supaya data jalur ini dan data tracker Teltonika langsung menyatu di unit yang sama |
+    | `device_id` | ya | ID alat pengirim: angka/string, `A-Z a-z 0-9 _ -`, maks 32 karakter. Dipakai sebagai ID unit hanya kalau `imei` kosong |
     | `latitude`, `longitude` | ya | Posisi. `0,0` = tidak valid |
     | `epoch` | tidak | Waktu GPS **saat data diambil di truk**, detik atau milidetik. Kosong = waktu server |
     | `altitude`, `speed` | tidak | Meter, km/h (dibulatkan) |
@@ -75,7 +76,7 @@ info:
     ### Ringkasan per prioritas
     | Prioritas | Field | Catatan |
     |---|---|---|
-    | **1. Wajib** | `device_id`, `latitude`, `longitude` | Kalau data berasal dari tracker Teltonika di unit: `device_id` = **IMEI tracker**, supaya data jalur ini dan data tracker langsung menyatu di unit yang sama |
+    | **1. Wajib** | `imei`, `device_id`, `latitude`, `longitude` | `imei` = IMEI tracker di unit (15 digit), dipakai sebagai ID unit. `device_id` = ID alat pengirim |
     | **2. Sangat penting** | `epoch`, `ignition`, `speed`, `angle` | `epoch` = waktu GPS **saat data diambil di truk** (bukan waktu kirim). Tanpa `ignition` trip & jam mesin tidak terbentuk |
     | **3. Digital input** | `io1`–`io4` | Nilai `0`/`1`, arti tiap input di tabel bawah |
     | **4. Data FMC** | `io` (AVL ID → nilai mentah) | CAN, tegangan, iButton. Kirim yang tersedia saja |
@@ -84,7 +85,8 @@ info:
     ### Contoh payload lengkap
     ```json
     {"data":{
-      "device_id":"864275070000001",
+      "imei":"864275070000001",
+      "device_id":"50010",
       "epoch":1794556916,
       "latitude":-6.190866,"longitude":106.764735,
       "altitude":62,"speed":24,"angle":180,"satellites":11,
@@ -145,7 +147,7 @@ info:
     (alat + `epoch`) sudah ada, jadi kiriman ulang aman.
 
     Catatan alat JSON:
-    - Terdaftar otomatis saat data pertama masuk; `{imei}` di endpoint halaman ini = `device_id`-nya (mis. `50010`).
+    - Terdaftar otomatis saat data pertama masuk; `{imei}` di endpoint halaman ini = `imei`-nya, atau `device_id` kalau `imei` kosong (mis. `50010`).
     - `trackerModel` otomatis `"JSON"` (kalau belum diisi manual). Model Teltonika (FMC150 / FMC650) diisi manual.
     - Saat unit diam (< 3 km/h) data disimpan paling sering **sekali per menit**. Unit jalan, perubahan kunci kontak / DIN / bak, atau pindah > 30 m tetap langsung disimpan.
     - Online selama data masuk, **offline setelah 3 menit tanpa data** (tidak mengikuti socket).
@@ -584,8 +586,12 @@ components:
     JsonTrackerRecord:
       type: object
       description: Satu record dari tracker JSON (dikirim lewat TCP port 3101, bukan HTTP).
-      required: [device_id, latitude, longitude]
+      required: [imei, device_id, latitude, longitude]
       properties:
+        imei:
+          oneOf: [{ type: string }, { type: integer }]
+          description: IMEI tracker di unit, 15 digit. Dipakai sebagai ID unit di FMS (kosong = pakai device_id)
+          example: "864275070000001"
         device_id:
           oneOf: [{ type: string }, { type: integer }]
           description: ID alat, huruf/angka/`_`/`-`, maks 32 karakter

@@ -45,6 +45,7 @@ const JSONTrackerModel = "JSON"
 type jsonRecord struct {
 	Epoch     json.Number    `json:"epoch"`
 	DeviceID  any            `json:"device_id"`
+	Imei      any            `json:"imei"`
 	Latitude  flexNum        `json:"latitude"`
 	Longitude flexNum        `json:"longitude"`
 	Altitude  flexNum        `json:"altitude"`
@@ -92,6 +93,45 @@ func (f *flexNum) UnmarshalJSON(b []byte) error {
 }
 
 func isJSONStart(b byte) bool { return b == '{' || b == '[' }
+
+// emptyToNil: "" atau spasi dianggap tidak diisi.
+func emptyToNil(v any) any {
+	if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return v
+}
+
+// jsonIMEI menerima IMEI 15 digit sebagai angka atau teks.
+func jsonIMEI(v any) (string, bool) {
+	var s string
+	switch x := v.(type) {
+	case string:
+		s = strings.TrimSpace(x)
+	case json.Number:
+		s = x.String()
+	default:
+		return "", false
+	}
+	return s, imeiPattern.MatchString(s)
+}
+
+// unitID: ID unit di FMS. imei (15 digit) dipakai kalau diisi, supaya data JSON menyatu dengan
+// tracker Teltonika di unit yang sama; kalau kosong pakai device_id.
+func (r jsonRecord) unitID() (string, error) {
+	if im := emptyToNil(r.Imei); im != nil {
+		id, ok := jsonIMEI(im)
+		if !ok {
+			return "", fmt.Errorf("imei tidak valid %v (harus 15 digit)", im)
+		}
+		return id, nil
+	}
+	id, ok := jsonDeviceID(r.DeviceID)
+	if !ok {
+		return "", fmt.Errorf("device_id tidak valid %v", r.DeviceID)
+	}
+	return id, nil
+}
 
 func jsonDeviceID(v any) (string, bool) {
 	var id string
@@ -308,9 +348,9 @@ func (t *Tracker) ingestJSON(ctx context.Context, remote string, msg json.RawMes
 	byDevice := map[string][]dto.AvlRecord{}
 	var order []string
 	for _, it := range items {
-		id, ok := jsonDeviceID(it.DeviceID)
-		if !ok {
-			return 0, fmt.Errorf("device_id tidak valid %v", it.DeviceID)
+		id, err := it.unitID()
+		if err != nil {
+			return 0, err
 		}
 		rec, err := it.toAvl(now)
 		if err != nil {
@@ -461,6 +501,12 @@ func peekDeviceID(raw []byte) string {
 			v = x[0]
 			continue
 		case map[string]any:
+			if im, ok := x["imei"]; ok && emptyToNil(im) != nil {
+				if s, ok := jsonIMEI(im); ok {
+					return s
+				}
+				return fmt.Sprint(im)
+			}
 			if id, ok := x["device_id"]; ok {
 				s, _ := jsonDeviceID(id)
 				if s == "" {

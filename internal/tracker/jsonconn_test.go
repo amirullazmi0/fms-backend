@@ -58,6 +58,30 @@ func TestDecodeJSONPayload(t *testing.T) {
 		t.Fatal("latitude teks bukan angka harus ditolak")
 	}
 
+	// imei dipakai sebagai ID unit kalau diisi; kosong -> device_id.
+	for in, want := range map[string]string{
+		`{"device_id":"50010","imei":"864275070000001","latitude":1,"longitude":2}`: "864275070000001",
+		`{"device_id":"50010","imei":864275070000001,"latitude":1,"longitude":2}`:   "864275070000001",
+		`{"device_id":"50010","imei":"","latitude":1,"longitude":2}`:                "50010",
+		`{"imei":"864275070000001","latitude":1,"longitude":2}`:                     "864275070000001",
+	} {
+		items, err := decodeJSONPayload(json.RawMessage(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := items[0].unitID(); err != nil || got != want {
+			t.Fatalf("unitID(%s) = %q, %v; want %q", in, got, err, want)
+		}
+		if got := peekDeviceID([]byte(in)); got != want {
+			t.Fatalf("peekDeviceID(%s) = %q; want %q", in, got, want)
+		}
+	}
+	if items, _ := decodeJSONPayload(json.RawMessage(`{"device_id":"50010","imei":"12345"}`)); len(items) == 1 {
+		if _, err := items[0].unitID(); err == nil {
+			t.Fatal("imei bukan 15 digit harus ditolak")
+		}
+	}
+
 	for in, want := range map[string]string{
 		`{"data":{"device_id":"864275070000001","altitude":"x"}}`: "864275070000001",
 		`[{"device_id":50010}]`:                                   "50010",

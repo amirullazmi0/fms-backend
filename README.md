@@ -34,7 +34,7 @@ Untuk alat atau sistem yang tidak bisa bicara Teltonika. Kirim objek JSON langsu
 satu atau beberapa objek per koneksi (boleh dipisah newline). Boleh buka-tutup koneksi tiap kirim.
 
 ```json
-{"data":{"epoch":1794556916,"device_id":50010,"latitude":-6.190866,"longitude":106.764735,
+{"data":{"epoch":1794556916,"imei":"864275070000001","device_id":50010,"latitude":-6.190866,"longitude":106.764735,
          "altitude":62.1,"speed":0.06,"io1":0,"io2":1,"io3":1,"io4":1,
          "flag":"1","rs232":"","rs485":""}}
 ```
@@ -44,7 +44,8 @@ Angka boleh dikirim sebagai angka (`62.1`) atau teks (`"62.1"`); teks kosong `""
 
 | Field | Wajib | Dipetakan ke |
 |---|---|---|
-| `device_id` | ya | ID alat (pengganti IMEI). Angka atau string, `A-Z a-z 0-9 _ -`, maks 32 karakter |
+| `imei` | ya | IMEI tracker di unit (15 digit, angka atau teks). Dipakai sebagai **ID unit** di FMS kalau diisi |
+| `device_id` | ya | ID alat pengirim. Angka atau string, `A-Z a-z 0-9 _ -`, maks 32 karakter. Jadi ID unit hanya kalau `imei` kosong |
 | `epoch` | tidak | Waktu GPS. Detik atau milidetik (otomatis). Kosong = waktu server |
 | `latitude`, `longitude` | ya | Posisi. `0,0` dianggap tidak valid (tidak menggeser posisi di peta) |
 | `altitude` | tidak | Ketinggian (m, dibulatkan) |
@@ -56,7 +57,7 @@ Angka boleh dikirim sebagai angka (`62.1`) atau teks (`"62.1"`); teks kosong `""
 | `io` | tidak | Objek `{ "<AVL ID>": nilai mentah }`: IO asli FMC (CAN, tegangan, iButton, dll) |
 | `flag`, `rs232`, `rs485` | tidak | Belum disimpan |
 
-Kalau data berasal dari tracker Teltonika di unit (diteruskan sistem lain): `device_id` = **IMEI tracker**, supaya
+ID unit = `imei` kalau diisi (harus 15 digit, salah = ditolak), selain itu `device_id`. Dengan `imei`, supaya
 data jalur JSON dan data tracker langsung menyatu di unit yang sama. `epoch` = waktu data diambil di truk, bukan waktu kirim.
 
 #### Data yang kami harapkan
@@ -93,7 +94,7 @@ Perilaku alat JSON:
 - `trackerModel` alat JSON otomatis diisi `"JSON"` (hanya kalau masih kosong, isian manual tidak ditimpa).
   Dashboard memakainya untuk label cadangan (`JSON 50010`), label "ID" (bukan "IMEI"), dan teks kartu CAN.
   Tracker Teltonika (FMC150 / FMC650 / ...) belum terdeteksi otomatis: model diisi manual di form "Info unit".
-- Di API HTTP, `{imei}` = `device_id` alat JSON (mis. `GET /api/devices/50010`). Validasi ID alat di HTTP
+- Di API HTTP, `{imei}` = `imei` alat JSON (atau `device_id` kalau `imei` kosong) (mis. `GET /api/devices/50010`). Validasi ID alat di HTTP
   memakai tag `device_id` (`pkg/validator`): IMEI 15 digit atau `A-Z a-z 0-9 _ -` maks 32 karakter.
   Handshake Teltonika tetap wajib IMEI 15 digit.
 - **Unit diam disimpan hemat**: saat kecepatan < 3 km/h, record disimpan paling sering sekali per

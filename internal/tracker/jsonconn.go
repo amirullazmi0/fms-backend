@@ -43,21 +43,50 @@ const JSONTrackerModel = "JSON"
 type jsonRecord struct {
 	Epoch     json.Number    `json:"epoch"`
 	DeviceID  any            `json:"device_id"`
-	Latitude  float64        `json:"latitude"`
-	Longitude float64        `json:"longitude"`
-	Altitude  float64        `json:"altitude"`
-	Speed     float64        `json:"speed"`
-	Angle     *float64       `json:"angle"`
-	Sats      *float64       `json:"satellites"`
-	Io1       *float64       `json:"io1"`
-	Io2       *float64       `json:"io2"`
-	Io3       *float64       `json:"io3"`
-	Io4       *float64       `json:"io4"`
+	Latitude  flexNum        `json:"latitude"`
+	Longitude flexNum        `json:"longitude"`
+	Altitude  flexNum        `json:"altitude"`
+	Speed     flexNum        `json:"speed"`
+	Angle     flexNum        `json:"angle"`
+	Sats      flexNum        `json:"satellites"`
+	Io1       flexNum        `json:"io1"`
+	Io2       flexNum        `json:"io2"`
+	Io3       flexNum        `json:"io3"`
+	Io4       flexNum        `json:"io4"`
 	Ignition  any            `json:"ignition"`
 	Io        map[string]any `json:"io"`
 	Flag      any            `json:"flag"`
 	Rs232     string         `json:"rs232"`
 	Rs485     string         `json:"rs485"`
+}
+
+// flexNum menerima angka biasa (62.1) maupun angka dalam teks ("62.1"). null atau "" = tidak diisi.
+type flexNum struct {
+	V   float64
+	Set bool
+}
+
+func (f *flexNum) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "null" {
+		return nil
+	}
+	if strings.HasPrefix(s, `"`) {
+		var str string
+		if err := json.Unmarshal(b, &str); err != nil {
+			return err
+		}
+		s = strings.TrimSpace(str)
+		if s == "" {
+			return nil
+		}
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return fmt.Errorf("angka tidak valid %s", string(b))
+	}
+	f.V, f.Set = v, true
+	return nil
 }
 
 func isJSONStart(b byte) bool { return b == '{' || b == '[' }
@@ -90,25 +119,26 @@ func (r jsonRecord) toAvl(now int64) (dto.AvlRecord, error) {
 			ts *= 1000
 		}
 	}
-	if r.Latitude < -90 || r.Latitude > 90 || r.Longitude < -180 || r.Longitude > 180 {
-		return dto.AvlRecord{}, fmt.Errorf("koordinat di luar jangkauan (%v, %v)", r.Latitude, r.Longitude)
+	lat, lng := r.Latitude.V, r.Longitude.V
+	if lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return dto.AvlRecord{}, fmt.Errorf("koordinat di luar jangkauan (%v, %v)", lat, lng)
 	}
 	rec := dto.AvlRecord{
 		AvlHead: dto.AvlHead{
 			Time:  ts,
-			Lat:   r.Latitude,
-			Lng:   r.Longitude,
-			Alt:   int(math.Round(r.Altitude)),
-			Speed: int(math.Round(r.Speed)),
-			Valid: r.Latitude != 0 || r.Longitude != 0,
+			Lat:   lat,
+			Lng:   lng,
+			Alt:   int(math.Round(r.Altitude.V)),
+			Speed: int(math.Round(r.Speed.V)),
+			Valid: lat != 0 || lng != 0,
 		},
 		Io: dto.IoMap{},
 	}
-	if r.Angle != nil {
-		rec.Angle = int(math.Round(*r.Angle))
+	if r.Angle.Set {
+		rec.Angle = int(math.Round(r.Angle.V))
 	}
-	if r.Sats != nil {
-		rec.Sats = int(*r.Sats)
+	if r.Sats.Set {
+		rec.Sats = int(r.Sats.V)
 	}
 	// "io": nilai AVL IO asli FMC. Kunci = AVL ID, nilai mentah sebelum skala (sama seperti Codec 8E).
 	for k, v := range r.Io {
@@ -116,7 +146,7 @@ func (r jsonRecord) toAvl(now int64) (dto.AvlRecord, error) {
 		if err != nil || id < 1 || id > 65535 {
 			return dto.AvlRecord{}, fmt.Errorf("io: AVL ID tidak valid %q", k)
 		}
-		val, err := jsonIoValue(v)
+		val, err := jsonIoValue(id, v)
 		if err != nil {
 			return dto.AvlRecord{}, fmt.Errorf("io %q: %w", k, err)
 		}
@@ -125,9 +155,9 @@ func (r jsonRecord) toAvl(now int64) (dto.AvlRecord, error) {
 		}
 	}
 	// io1..io4 -> DIN1..DIN4 (AVL ID 1..4). Menimpa "io" kalau dua-duanya diisi.
-	for id, v := range map[string]*float64{"1": r.Io1, "2": r.Io2, "3": r.Io3, "4": r.Io4} {
-		if v != nil {
-			rec.Io[id] = *v
+	for id, v := range map[string]flexNum{"1": r.Io1, "2": r.Io2, "3": r.Io3, "4": r.Io4} {
+		if v.Set {
+			rec.Io[id] = v.V
 		}
 	}
 	// ignition -> AVL 239 (trip, jam mesin, status mesin nyala). Menimpa io["239"].
@@ -144,8 +174,9 @@ func (r jsonRecord) toAvl(now int64) (dto.AvlRecord, error) {
 	return rec, nil
 }
 
-// jsonIoValue: angka -> float64, bool -> 0/1, string (mis. hex iButton) tetap string, null dilewati.
-func jsonIoValue(v any) (any, error) {
+// jsonIoValue: angka -> float64, bool -> 0/1, null dilewati. Teks berisi angka ("1450") jadi angka,
+// kecuali iButton (AVL 78) yang memang hex dan tetap teks.
+func jsonIoValue(id int, v any) (any, error) {
 	switch x := v.(type) {
 	case nil:
 		return nil, nil
@@ -161,7 +192,13 @@ func jsonIoValue(v any) (any, error) {
 		}
 		return 0.0, nil
 	case string:
-		return strings.TrimSpace(x), nil
+		t := strings.TrimSpace(x)
+		if id != 78 {
+			if f, err := strconv.ParseFloat(t, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+				return f, nil
+			}
+		}
+		return t, nil
 	}
 	return nil, errors.New("harus angka atau string")
 }

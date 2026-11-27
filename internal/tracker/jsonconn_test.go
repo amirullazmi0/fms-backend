@@ -39,6 +39,25 @@ func TestDecodeJSONPayload(t *testing.T) {
 	if rec.Io["239"] != 1.0 || rec.Io["85"] != 1450.0 || rec.Io["66"] != 13800.0 || rec.Io["78"] != "01000000001234ab" || rec.Io["2"] != 1.0 {
 		t.Fatalf("io %+v", rec.Io)
 	}
+	// Angka dikirim sebagai teks (format pengirim pihak ketiga).
+	items, err = decodeJSONPayload(json.RawMessage(`{"data":{"epoch":"1794556916","device_id":"50011","latitude":"-6.19","longitude":"106.76","altitude":"62.1","speed":"24","angle":"180","satellites":"9","io1":"1","io2":"0","io3":"","ignition":"1","io":{"85":"1450","78":"0100000000123456"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err = items[0].toAvl(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Time != 1794556916000 || rec.Lat != -6.19 || rec.Alt != 62 || rec.Speed != 24 || rec.Angle != 180 || rec.Sats != 9 {
+		t.Fatalf("string numbers: %+v", rec.AvlHead)
+	}
+	if rec.Io["1"] != 1.0 || rec.Io["2"] != 0.0 || rec.Io["3"] != nil || rec.Io["239"] != 1.0 || rec.Io["85"] != 1450.0 || rec.Io["78"] != "0100000000123456" {
+		t.Fatalf("string io: %+v", rec.Io)
+	}
+	if _, err := decodeJSONPayload(json.RawMessage(`{"device_id":"A1","latitude":"abc","longitude":2}`)); err == nil {
+		t.Fatal("latitude teks bukan angka harus ditolak")
+	}
+
 	for _, bad := range []string{
 		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"abc":1}}`,
 		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"85":[1]}}`,

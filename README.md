@@ -40,6 +40,7 @@ satu atau beberapa objek per koneksi (boleh dipisah newline). Boleh buka-tutup k
 ```
 
 Bentuk lain yang juga diterima: `"data"` berupa array, objek tanpa pembungkus `data`, atau array di level atas.
+Angka boleh dikirim sebagai angka (`62.1`) atau teks (`"62.1"`); teks kosong `""` dianggap tidak diisi.
 
 | Field | Wajib | Dipetakan ke |
 |---|---|---|

@@ -52,6 +52,7 @@ info:
     ```
 
     Juga diterima: `"data"` berupa array, objek tanpa pembungkus `data`, atau array di level atas.
+    Angka boleh dikirim sebagai angka (`62.1`) atau teks (`"62.1"`); teks kosong `""` dianggap tidak diisi.
     Skema lengkap: **JsonTrackerPayload** di bagian Schemas.
 
     | Field | Wajib | Arti |

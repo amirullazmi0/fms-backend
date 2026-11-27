@@ -80,6 +80,8 @@ type Tracker struct {
 	onLate  func(imei string, from, to int64)
 	// jsonTimers: offline timer per JSON device (see jsonconn.go).
 	jsonTimers map[string]*time.Timer
+	// jsonLastSaved: record terakhir yang disimpan per alat JSON (penghemat data unit diam, jsonidle.go).
+	jsonLastSaved map[string]dto.AvlRecord
 }
 
 func New(cfg *config.Config, devices repository.DeviceRepository, events repository.EventRepository, hub *sse.Hub) *Tracker {
@@ -93,6 +95,8 @@ func New(cfg *config.Config, devices repository.DeviceRepository, events reposit
 		conns:      map[string]*deviceConn{},
 		pending:    map[string][]*commandJob{},
 		jsonTimers: map[string]*time.Timer{},
+
+		jsonLastSaved: map[string]dto.AvlRecord{},
 	}
 }
 

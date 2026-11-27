@@ -96,6 +96,9 @@ Perilaku alat JSON:
 - Di API HTTP, `{imei}` = `device_id` alat JSON (mis. `GET /api/devices/50010`). Validasi ID alat di HTTP
   memakai tag `device_id` (`pkg/validator`): IMEI 15 digit atau `A-Z a-z 0-9 _ -` maks 32 karakter.
   Handshake Teltonika tetap wajib IMEI 15 digit.
+- **Unit diam disimpan hemat**: saat kecepatan < 3 km/h, record disimpan paling sering sekali per
+  `JSON_IDLE_SAVE_SECONDS` (default 60, `0` = simpan semua). Tetap disimpan langsung kalau unit jalan, kunci
+  kontak / DIN1-4 / bak / iButton berubah, unit pindah > 30 m, atau datanya data tertunda (`internal/tracker/jsonidle.go`).
 - Status online **tidak mengikuti socket**: alat online selama data masuk, offline setelah 3 menit tanpa data
   (`jsonOfflineAfter`).
 - Perintah dari dashboard (Codec 12) tidak bisa dikirim ke alat JSON.

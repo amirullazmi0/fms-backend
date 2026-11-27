@@ -81,6 +81,10 @@ type DeviceConfig struct {
 	// (e.g. a fixed forwarded port). Set = no tunnel is opened.
 	TunnelHost string
 	TunnelPort int
+	// JSONIdleSave (JSON_IDLE_SAVE_SECONDS): saat unit diam, data alat JSON disimpan paling
+	// sering sekali per interval ini. Unit jalan, perubahan IO, atau pindah tempat tetap disimpan.
+	// 0 = simpan semua.
+	JSONIdleSave time.Duration
 }
 
 type RoutingConfig struct {
@@ -123,6 +127,7 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:3001")
 	viper.SetDefault("APP_PORT", "3100")
 	viper.SetDefault("DEVICE_PORT", "3101")
+	viper.SetDefault("JSON_IDLE_SAVE_SECONDS", 60)
 	viper.SetDefault("TUNNEL", "false")
 	viper.SetDefault("BORE_HOST", "bore.pub")
 	viper.SetDefault("APP_DATA_DIR", "data")
@@ -190,6 +195,7 @@ func LoadConfig() (*Config, error) {
 			BoreHost:       strings.TrimSpace(viper.GetString("BORE_HOST")),
 			TunnelHost:     strings.TrimSpace(viper.GetString("TUNNEL_HOST")),
 			TunnelPort:     viper.GetInt("TUNNEL_PORT"),
+			JSONIdleSave:   time.Duration(viper.GetInt("JSON_IDLE_SAVE_SECONDS")) * time.Second,
 		},
 		Routing: RoutingConfig{
 			Enabled:     viper.GetBool("ROUTING"),

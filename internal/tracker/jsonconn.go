@@ -330,7 +330,13 @@ func (t *Tracker) ingestJSON(ctx context.Context, remote string, msg json.RawMes
 		if err := t.touchJSONDevice(ctx, id, remote); err != nil {
 			return total, fmt.Errorf("gagal daftarin alat %s: %w", id, err)
 		}
-		recs := byDevice[id]
+		recs, idle := t.thinJSON(id, byDevice[id])
+		if idle > 0 {
+			t.Log("data", id, fmt.Sprintf("%d record unit diam dilewati (disimpan tiap %s)", idle, t.cfg.Device.JSONIdleSave), "info")
+		}
+		if len(recs) == 0 {
+			continue
+		}
 		fresh, err := t.devices.SaveRecords(ctx, id, recs)
 		if err != nil {
 			return total, fmt.Errorf("gagal simpan ke database: %w", err)

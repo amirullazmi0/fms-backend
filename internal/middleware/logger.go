@@ -49,11 +49,11 @@ func Logger() gin.HandlerFunc {
 		status := c.Writer.Status()
 		switch {
 		case status >= 500:
-			logger.Error("HTTP Request - Server Error", fields...)
+			logger.Error(logger.Label("[SERVICE API]", logger.LabelRed)+" HTTP Request - Server Error", fields...)
 		case status >= 400:
-			logger.Warn("HTTP Request - Client Error", fields...)
+			logger.Warn(logger.Label("[SERVICE API]", logger.LabelYellow)+" HTTP Request - Client Error", fields...)
 		default:
-			logger.Info("HTTP Request", fields...)
+			logger.Info(logger.Label("[SERVICE API]", logger.LabelGray)+" HTTP Request", fields...)
 		}
 	}
 }

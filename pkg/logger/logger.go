@@ -65,6 +65,8 @@ const (
 	LabelRed    = "\x1b[1;31m"
 	LabelYellow = "\x1b[1;33m"
 	LabelCyan   = "\x1b[1;36m"
+	LabelBlue   = "\x1b[1;34m"
+	LabelGray   = "\x1b[1;90m"
 )
 
 func colorLevelEncoder(level zapcore.Level, enc zapcore.PrimitiveArrayEncoder) {

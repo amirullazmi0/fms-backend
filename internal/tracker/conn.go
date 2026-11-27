@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"github.com/amirullazmi0/fms-backend/internal/dto"
+	"github.com/amirullazmi0/fms-backend/pkg/logger"
 	"github.com/amirullazmi0/fms-backend/pkg/teltonika"
 	"github.com/amirullazmi0/fms-backend/pkg/tunnel"
+	"go.uber.org/zap"
 )
 
 var imeiPattern = regexp.MustCompile(`^\d{15}$`)
@@ -314,5 +316,12 @@ func (t *Tracker) handleFrame(ctx context.Context, imei string, c *deviceConn, f
 		return err
 	}
 	t.Log("ack", imei, fmt.Sprintf(">> ACK %s (%d record)", hex.EncodeToString(ack), parsed.Count), "info")
+	last := ""
+	if len(parsed.Records) > 0 {
+		r := parsed.Records[len(parsed.Records)-1]
+		last = fmt.Sprintf("%s lat %.6f lng %.6f %d km/h", isoTime(r.Time), r.Lat, r.Lng, r.Speed)
+	}
+	logger.Info(logger.Label("[TELTONIKA MASUK]", logger.LabelGreen), zap.String("imei", imei),
+		zap.Int("record", parsed.Count), zap.Int("tersimpan", len(fresh)), zap.String("terakhir", last))
 	return nil
 }

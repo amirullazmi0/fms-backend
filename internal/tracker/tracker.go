@@ -291,13 +291,38 @@ func (t *Tracker) Log(kind, imei, text, level string) {
 	if imei != "" {
 		fields = append(fields, zap.String("imei", imei))
 	}
+	msg := t.logSource(kind, imei, text) + " " + text
 	switch level {
 	case "error":
-		logger.Error(text, fields...)
+		logger.Error(msg, fields...)
 	case "warn":
-		logger.Warn(text, fields...)
+		logger.Warn(msg, fields...)
 	default:
-		logger.Info(text, fields...)
+		logger.Info(msg, fields...)
+	}
+}
+
+// logSource: label berwarna di log server yang menunjukkan asal baris log:
+// dari alat (Teltonika / JSON) atau dari service FMS sendiri.
+func (t *Tracker) logSource(kind, imei, text string) string {
+	switch {
+	case strings.Contains(text, "JSON"):
+		return logger.Label("[ALAT JSON]", logger.LabelCyan)
+	case imei != "":
+		t.mu.Lock()
+		model := ""
+		if d, ok := t.state[imei]; ok && d.TrackerModel != nil {
+			model = *d.TrackerModel
+		}
+		t.mu.Unlock()
+		if model == JSONTrackerModel {
+			return logger.Label("[ALAT JSON]", logger.LabelCyan)
+		}
+		return logger.Label("[ALAT TELTONIKA]", logger.LabelBlue)
+	case kind == "conn" && strings.HasPrefix(text, "Tolak"):
+		return logger.Label("[ALAT TELTONIKA]", logger.LabelBlue)
+	default:
+		return logger.Label("[SERVICE]", logger.LabelYellow)
 	}
 }
 

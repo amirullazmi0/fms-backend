@@ -47,6 +47,26 @@ func levelColor(level zapcore.Level) string {
 	}
 }
 
+// labelColor: label berwarna di pesan log aktif saat output console (juga di container, karena
+// dibaca lewat `docker service logs` di terminal). Mati untuk format JSON (Loki).
+var labelColor bool
+
+// Label memberi warna ANSI pada label pesan log, mis. Label("[JSON MASUK]", LabelGreen).
+func Label(text, color string) string {
+	if !labelColor {
+		return text
+	}
+	return color + text + colorReset
+}
+
+// Warna untuk Label.
+const (
+	LabelGreen  = "\x1b[1;32m"
+	LabelRed    = "\x1b[1;31m"
+	LabelYellow = "\x1b[1;33m"
+	LabelCyan   = "\x1b[1;36m"
+)
+
 func colorLevelEncoder(level zapcore.Level, enc zapcore.PrimitiveArrayEncoder) {
 	enc.AppendString(levelColor(level) + level.CapitalString() + colorReset)
 }
@@ -98,6 +118,7 @@ func InitLogger(cfg LoggerConfig) error {
 		useConsole = false
 	}
 
+	labelColor = useConsole
 	var consoleEncoder zapcore.Encoder
 	if useConsole {
 		consoleConfig := encoderConfig

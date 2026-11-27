@@ -28,7 +28,9 @@ import (
 	"time"
 
 	"github.com/amirullazmi0/fms-backend/internal/dto"
+	"github.com/amirullazmi0/fms-backend/pkg/logger"
 	"github.com/amirullazmi0/fms-backend/pkg/validator"
+	"go.uber.org/zap"
 )
 
 var jsonIDPattern = validator.DeviceIDPattern
@@ -282,11 +284,17 @@ func (t *Tracker) handleJSON(ctx context.Context, raw net.Conn, c *deviceConn, h
 			return
 		}
 		saved, err := t.ingestJSON(ctx, remote, msg)
+		payload := clipLog(compactJSON(msg), jsonLogMax)
+		device := peekDeviceID(msg)
 		if err != nil {
 			t.Log("error", "", fmt.Sprintf("Tolak JSON dari %s: %v", remote, err), "warn")
+			logger.Warn(logger.Label("[JSON DITOLAK]", logger.LabelRed), zap.String("device_id", device), zap.String("dari", remote),
+				zap.String("alasan", err.Error()), zap.String("payload", payload))
 			reply(map[string]any{"status": "error", "error": err.Error()})
 			continue
 		}
+		logger.Info(logger.Label("[JSON MASUK]", logger.LabelGreen), zap.String("device_id", device), zap.String("dari", remote),
+			zap.Int("tersimpan", saved), zap.String("payload", payload))
 		reply(map[string]any{"status": "ok", "saved": saved})
 	}
 }
@@ -420,6 +428,48 @@ func (t *Tracker) jsonOffline(id string, armedAt int64) {
 	t.broadcastDevice(d)
 	t.mu.Unlock()
 	t.Log("conn", id, "Alat JSON dianggap offline (tidak ada data)", "info")
+}
+
+// jsonLogMax: panjang payload maksimum yang dicetak di log server per kiriman.
+const jsonLogMax = 2000
+
+func clipLog(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + fmt.Sprintf("... (+%d byte)", len(s)-n)
+}
+
+// peekDeviceID mengambil device_id pertama dari payload untuk label log, juga saat payload ditolak.
+func peekDeviceID(raw []byte) string {
+	var v any
+	if err := unmarshalNumber(raw, &v); err != nil {
+		return ""
+	}
+	for i := 0; i < 3; i++ {
+		switch x := v.(type) {
+		case []any:
+			if len(x) == 0 {
+				return ""
+			}
+			v = x[0]
+			continue
+		case map[string]any:
+			if id, ok := x["device_id"]; ok {
+				s, _ := jsonDeviceID(id)
+				if s == "" {
+					s = fmt.Sprint(id)
+				}
+				return s
+			}
+			if d, ok := x["data"]; ok {
+				v = d
+				continue
+			}
+		}
+		return ""
+	}
+	return ""
 }
 
 func compactJSON(b []byte) string {

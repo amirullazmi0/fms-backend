@@ -58,6 +58,17 @@ func TestDecodeJSONPayload(t *testing.T) {
 		t.Fatal("latitude teks bukan angka harus ditolak")
 	}
 
+	for in, want := range map[string]string{
+		`{"data":{"device_id":"864275070000001","altitude":"x"}}`: "864275070000001",
+		`[{"device_id":50010}]`:                                   "50010",
+		`{"data":[{"device_id":"A1"}]}`:                           "A1",
+		`{"latitude":1}`:                                          "",
+	} {
+		if got := peekDeviceID([]byte(in)); got != want {
+			t.Fatalf("peekDeviceID(%s) = %q, want %q", in, got, want)
+		}
+	}
+
 	for _, bad := range []string{
 		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"abc":1}}`,
 		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"85":[1]}}`,

@@ -151,10 +151,14 @@ type MdtDuty struct {
 	UnloadingName string   `json:"unloadingName"`
 	DriverID      string   `json:"driverId"`
 	DriverName    string   `json:"driverName"`
-	TargetRit     *float64 `json:"targetRit"` // per shift, route target
+	TargetRit     *float64 `json:"targetRit"` // target unit ini per shift = target fleet ÷ FleetUnits
 	TargetTon     *float64 `json:"targetTon"`
-	Loading       MdtSite  `json:"loading"`   // front loading of the route
-	Unloading     MdtSite  `json:"unloading"` // dumping of the route
+	// FleetTargetRit / Ton: target fleet (rute) per shift; FleetUnits: jumlah DT di fleet itu.
+	FleetTargetRit *float64 `json:"fleetTargetRit"`
+	FleetTargetTon *float64 `json:"fleetTargetTon"`
+	FleetUnits     int      `json:"fleetUnits"`
+	Loading        MdtSite  `json:"loading"`   // front loading of the route
+	Unloading      MdtSite  `json:"unloading"` // dumping of the route
 }
 
 // MdtSite: a site the tablet locates itself against (cached for use without signal).

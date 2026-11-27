@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/amirullazmi0/fms-backend/internal/dto"
@@ -366,6 +367,9 @@ func (r *mdtRepository) Duty(ctx context.Context, imei string) (*dto.MdtDuty, er
 				ORDER BY t.valid_from DESC LIMIT 1),
 			(SELECT t.ton_per_shift FROM production_targets t WHERE t.route_id = r.id AND t.deleted_at IS NULL AND t.valid_from <= sh.date
 				ORDER BY t.valid_from DESC LIMIT 1),
+			-- Jumlah DT yang bertugas di fleet (rute) yang sama pada shift ini: pembagi target per unit.
+			(SELECT COUNT(DISTINCT a2.imei) FROM assignments a2 JOIN devices dv ON dv.imei = a2.imei AND dv.unit_type = 'DT'
+				WHERE a2.shift_id = sh.id AND a2.route_id = r.id AND a2.end_at IS NULL),
 			`+mdtSiteJSON("ls")+`, `+mdtSiteJSON("us")+`
 		FROM assignments a
 		JOIN shifts sh ON sh.id = a.shift_id AND sh.deleted_at IS NULL
@@ -378,7 +382,7 @@ func (r *mdtRepository) Duty(ctx context.Context, imei string) (*dto.MdtDuty, er
 			OR (sh.status = 'closed' AND sh.closed_at > now() - interval '6 hours' AND `+FinishingTrip+`))
 		ORDER BY (sh.status = 'active') DESC, (sh.status = 'closed') DESC, sh.planned_start
 		LIMIT 1`, imei).Scan(&d.AssignmentID, &d.ShiftID, &d.ShiftName, &d.ShiftStatus, &ps, &pe, &started,
-		&d.RouteID, &d.RouteName, &d.LoadingName, &d.UnloadingName, &d.DriverID, &d.DriverName, &rit, &ton, &loading, &unloading)
+		&d.RouteID, &d.RouteName, &d.LoadingName, &d.UnloadingName, &d.DriverID, &d.DriverName, &rit, &ton, &d.FleetUnits, &loading, &unloading)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -386,7 +390,9 @@ func (r *mdtRepository) Duty(ctx context.Context, imei string) (*dto.MdtDuty, er
 		return nil, fmt.Errorf("duty: %w", err)
 	}
 	d.PlannedStart, d.PlannedEnd, d.StartedAt = database.Ms(ps), database.Ms(pe), database.NullMs(started)
-	d.TargetRit, d.TargetTon = database.NullFloat(rit), database.NullFloat(ton)
+	// Target di MDT = target fleet ÷ jumlah DT fleet itu, karena ritase di MDT milik unit ini saja.
+	d.FleetTargetRit, d.FleetTargetTon = database.NullFloat(rit), database.NullFloat(ton)
+	d.TargetRit, d.TargetTon = perUnit(d.FleetTargetRit, d.FleetUnits), perUnit(d.FleetTargetTon, d.FleetUnits)
 	if err := json.Unmarshal(loading, &d.Loading); err != nil {
 		return nil, err
 	}
@@ -394,6 +400,18 @@ func (r *mdtRepository) Duty(ctx context.Context, imei string) (*dto.MdtDuty, er
 		return nil, err
 	}
 	return &d, nil
+}
+
+// perUnit: target fleet dibagi rata ke DT fleet itu (1 desimal). n < 1 dianggap 1.
+func perUnit(v *float64, n int) *float64 {
+	if v == nil {
+		return nil
+	}
+	if n < 1 {
+		n = 1
+	}
+	x := math.Round(*v/float64(n)*10) / 10
+	return &x
 }
 
 // mdtSiteJSON: site alias a as {id, name, lat, lng, radius, zones[]} so the tablet can show its

@@ -50,27 +50,34 @@ Bentuk lain yang juga diterima: `"data"` berupa array, objek tanpa pembungkus `d
 | `speed` | tidak | Kecepatan (km/h, dibulatkan) |
 | `angle` | tidak | Arah (derajat) |
 | `satellites` | tidak | Jumlah satelit |
-| `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID 1–4), lihat [Digital input](#digital-input-io1io4) |
+| `ignition` | sangat disarankan | Mesin / ACC nyala: `1`/`0` atau `true`/`false` → AVL 239 |
+| `io1`–`io4` | tidak | DIN1–DIN4 (AVL ID 1–4) |
+| `io` | tidak | Objek `{ "<AVL ID>": nilai mentah }`: IO asli FMC (CAN, tegangan, iButton, dll) |
 | `flag`, `rs232`, `rs485` | tidak | Belum disimpan |
 
-#### Digital input `io1`–`io4`
+Kalau data berasal dari tracker Teltonika di unit (diteruskan sistem lain): `device_id` = **IMEI tracker**, supaya
+data jalur JSON dan data tracker langsung menyatu di unit yang sama. `epoch` = waktu data diambil di truk, bukan waktu kirim.
 
-Tiap `io` = satu kabel input digital di alat, disambung ke saklar/sensor di kendaraan.
-Nilai `0` = mati / tertutup / tidak ada tegangan, `1` = nyala / terbuka / ada tegangan.
-Kabel mana disambung ke apa ditentukan saat pemasangan: **tanyakan ke teknisi / vendor alat**,
-tidak bisa dibaca dari datanya.
+#### Data yang kami harapkan
 
-| Field | Disimpan sebagai | Dipakai backend & dashboard sekarang | Contoh sambungan |
-|---|---|---|---|
-| `io1` | DIN1 (AVL ID 1) | Disimpan, tampil di data mentah. Belum ada event | ACC / kunci kontak (ignition), tombol darurat |
-| `io2` | DIN2 (AVL ID 2) | Event "Input 2 aktif / nonaktif" (`internal/tracker/events.go`), kartu **Pintu bak (DIN2)** Terbuka/Tertutup | Saklar pintu bak, dump body naik/turun |
-| `io3` | DIN3 (AVL ID 3) | Event "Input 3 aktif / nonaktif", kartu **Input 3 (DIN3)** | PTO / hidrolik, pintu kabin, sabuk pengaman |
-| `io4` | DIN4 (AVL ID 4) | Disimpan saja (belum ada di `pkg/teltonika/iomap.go`) | Input tambahan bebas |
+Tabel lengkap per input (`ignition`, `io1`–`io4`, ID AVL di `io`, skala, contoh nilai, dipakai untuk apa)
+ada di `/swagger-fmc` bagian **Data yang kami harapkan** (`internal/handler/docs/fmc-openapi.yaml`).
+Ringkasnya:
 
-Contoh sambungan di atas mengikuti pola pemasangan FMC150 di proyek ini, bukan aturan pasti.
-Kalau `io2` di alat JSON tidak disambung ke pintu bak, label "Pintu bak" di dashboard akan salah.
+| Field | Yang diharapkan | Dipakai untuk |
+|---|---|---|
+| `ignition` | Kunci kontak / ACC | Trip, jam mesin, idle, status mesin. Tanpa ini trip tidak terbentuk |
+| `io1` | ACC (sumber `ignition`) | Data mentah saja |
+| `io2` | Pintu bak / dump body | Event "Input 2", kartu **Pintu bak** |
+| `io3` | PTO / hidrolik | Event "Input 3", kartu **Input 3** |
+| `io4` | Cadangan | Disimpan |
+| `io` | `66` aki, `67` baterai FMC, `16` odometer, `78` iButton, `84`/`89` BBM, `85` RPM, `82` pedal, `87` mileage, `110` fuel rate, `115` suhu mesin, `160` DTC, `72` suhu bak | Kartu daya/CAN/BBM, laporan operator, alert mesin |
 
-Balasan server, satu baris per objek:
+Nilai di `io` = angka mentah Codec 8E (belum dikali skala, mis. `66: 27400` = 27,4 V). Kalau sambungan di
+sisi pengirim berbeda dari tabel ini, pemetaan di `jsonRecord.toAvl` yang disesuaikan.
+`ignition` menimpa `io["239"]`, `io1`–`io4` menimpa `io["1"]`–`io["4"]`.
+
+Response server, satu baris per objek:
 
 ```json
 {"status":"ok","saved":1}
@@ -91,8 +98,8 @@ Perilaku alat JSON:
 - Status online **tidak mengikuti socket**: alat online selama data masuk, offline setelah 3 menit tanpa data
   (`jsonOfflineAfter`).
 - Perintah dari dashboard (Codec 12) tidak bisa dikirim ke alat JSON.
-- Belum ada pemetaan ke Ignition (AVL 239). Kalau salah satu `io` adalah ACC/ignition, petakan di `jsonRecord.toAvl`,
-  karena trip dan jam mesin bergantung ke sinyal itu.
+- Ignition (AVL 239) hanya terisi dari field `ignition` (atau `io["239"]`). `io1` tidak otomatis dianggap ACC.
+  Alat JSON yang tidak mengirim `ignition` tidak punya trip dan jam mesin.
 
 ### Tes cepat
 

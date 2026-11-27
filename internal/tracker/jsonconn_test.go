@@ -27,6 +27,32 @@ func TestDecodeJSONPayload(t *testing.T) {
 		t.Fatalf("io %+v", rec.Io)
 	}
 
+	// ignition + io asli FMC (CAN dll).
+	items, err = decodeJSONPayload(json.RawMessage(`{"data":{"device_id":"864275070000001","latitude":-6.19,"longitude":106.76,"ignition":true,"io":{"85":1450,"84":523,"66":13800,"78":"01000000001234ab","239":0},"io2":1}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err = items[0].toAvl(time.Now().UnixMilli())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Io["239"] != 1.0 || rec.Io["85"] != 1450.0 || rec.Io["66"] != 13800.0 || rec.Io["78"] != "01000000001234ab" || rec.Io["2"] != 1.0 {
+		t.Fatalf("io %+v", rec.Io)
+	}
+	for _, bad := range []string{
+		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"abc":1}}`,
+		`{"device_id":"A1","latitude":1,"longitude":2,"io":{"85":[1]}}`,
+		`{"device_id":"A1","latitude":1,"longitude":2,"ignition":"maybe"}`,
+	} {
+		items, err := decodeJSONPayload(json.RawMessage(bad))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := items[0].toAvl(0); err == nil {
+			t.Fatalf("%s: diterima, harusnya ditolak", bad)
+		}
+	}
+
 	for _, in := range []string{
 		`{"data":[{"device_id":"A1","latitude":1,"longitude":2},{"device_id":"A1","latitude":1,"longitude":3}]}`,
 		`[{"device_id":"A1","latitude":1,"longitude":2},{"device_id":"A1","latitude":1,"longitude":3}]`,

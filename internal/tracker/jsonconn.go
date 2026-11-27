@@ -41,21 +41,23 @@ const jsonOfflineAfter = 3 * time.Minute
 const JSONTrackerModel = "JSON"
 
 type jsonRecord struct {
-	Epoch     json.Number `json:"epoch"`
-	DeviceID  any         `json:"device_id"`
-	Latitude  float64     `json:"latitude"`
-	Longitude float64     `json:"longitude"`
-	Altitude  float64     `json:"altitude"`
-	Speed     float64     `json:"speed"`
-	Angle     *float64    `json:"angle"`
-	Sats      *float64    `json:"satellites"`
-	Io1       *float64    `json:"io1"`
-	Io2       *float64    `json:"io2"`
-	Io3       *float64    `json:"io3"`
-	Io4       *float64    `json:"io4"`
-	Flag      any         `json:"flag"`
-	Rs232     string      `json:"rs232"`
-	Rs485     string      `json:"rs485"`
+	Epoch     json.Number    `json:"epoch"`
+	DeviceID  any            `json:"device_id"`
+	Latitude  float64        `json:"latitude"`
+	Longitude float64        `json:"longitude"`
+	Altitude  float64        `json:"altitude"`
+	Speed     float64        `json:"speed"`
+	Angle     *float64       `json:"angle"`
+	Sats      *float64       `json:"satellites"`
+	Io1       *float64       `json:"io1"`
+	Io2       *float64       `json:"io2"`
+	Io3       *float64       `json:"io3"`
+	Io4       *float64       `json:"io4"`
+	Ignition  any            `json:"ignition"`
+	Io        map[string]any `json:"io"`
+	Flag      any            `json:"flag"`
+	Rs232     string         `json:"rs232"`
+	Rs485     string         `json:"rs485"`
 }
 
 func isJSONStart(b byte) bool { return b == '{' || b == '[' }
@@ -108,13 +110,82 @@ func (r jsonRecord) toAvl(now int64) (dto.AvlRecord, error) {
 	if r.Sats != nil {
 		rec.Sats = int(*r.Sats)
 	}
-	// io1..io4 -> DIN1..DIN4 (AVL ID 1..4).
+	// "io": nilai AVL IO asli FMC. Kunci = AVL ID, nilai mentah sebelum skala (sama seperti Codec 8E).
+	for k, v := range r.Io {
+		id, err := strconv.Atoi(strings.TrimSpace(k))
+		if err != nil || id < 1 || id > 65535 {
+			return dto.AvlRecord{}, fmt.Errorf("io: AVL ID tidak valid %q", k)
+		}
+		val, err := jsonIoValue(v)
+		if err != nil {
+			return dto.AvlRecord{}, fmt.Errorf("io %q: %w", k, err)
+		}
+		if val != nil {
+			rec.Io[strconv.Itoa(id)] = val
+		}
+	}
+	// io1..io4 -> DIN1..DIN4 (AVL ID 1..4). Menimpa "io" kalau dua-duanya diisi.
 	for id, v := range map[string]*float64{"1": r.Io1, "2": r.Io2, "3": r.Io3, "4": r.Io4} {
 		if v != nil {
 			rec.Io[id] = *v
 		}
 	}
+	// ignition -> AVL 239 (trip, jam mesin, status mesin nyala). Menimpa io["239"].
+	if r.Ignition != nil {
+		on, err := jsonBool(r.Ignition)
+		if err != nil {
+			return dto.AvlRecord{}, fmt.Errorf("ignition: %w", err)
+		}
+		rec.Io["239"] = 0.0
+		if on {
+			rec.Io["239"] = 1.0
+		}
+	}
 	return rec, nil
+}
+
+// jsonIoValue: angka -> float64, bool -> 0/1, string (mis. hex iButton) tetap string, null dilewati.
+func jsonIoValue(v any) (any, error) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case json.Number:
+		f, err := x.Float64()
+		if err != nil {
+			return nil, fmt.Errorf("angka tidak valid %q", x.String())
+		}
+		return f, nil
+	case bool:
+		if x {
+			return 1.0, nil
+		}
+		return 0.0, nil
+	case string:
+		return strings.TrimSpace(x), nil
+	}
+	return nil, errors.New("harus angka atau string")
+}
+
+// jsonBool menerima true/false, 0/1, atau "0"/"1"/"on"/"off".
+func jsonBool(v any) (bool, error) {
+	switch x := v.(type) {
+	case bool:
+		return x, nil
+	case json.Number:
+		f, err := x.Float64()
+		if err != nil {
+			return false, fmt.Errorf("nilai tidak valid %q", x.String())
+		}
+		return f != 0, nil
+	case string:
+		switch strings.ToLower(strings.TrimSpace(x)) {
+		case "1", "true", "on":
+			return true, nil
+		case "0", "false", "off":
+			return false, nil
+		}
+	}
+	return false, errors.New("harus true/false atau 0/1")
 }
 
 // decodeJSONPayload accepts {"data":{...}}, {"data":[...]}, {...} or [...].

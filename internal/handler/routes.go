@@ -83,7 +83,7 @@ func Router(ctx context.Context, cfg *config.Config, db *sql.DB) (*gin.Engine, e
 	productionHandler := NewProductionHandler(productionUsecase)
 	exportHandler := NewExportHandler(shiftUsecase, productionUsecase, cfg.Report.Location)
 
-	mdtUsecase := usecase.NewMdtUsecase(mdtRepo, tripRepo, liveTracker, cfg.Report.TimeZone)
+	mdtUsecase := usecase.NewMdtUsecase(mdtRepo, tripRepo, speedZoneRepo, liveTracker, cfg.Report.TimeZone)
 	mdtHandler := NewMdtHandler(mdtUsecase)
 
 	speedZoneHandler := NewSpeedZoneHandler(usecase.NewSpeedZoneUsecase(speedZoneRepo, liveTracker, &cfg.Report))

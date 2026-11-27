@@ -765,6 +765,7 @@ enum SpeedZoneKind {
   crossing
   barge
   other
+  hazard
 
   @@map("speed_zone_kind")
 }

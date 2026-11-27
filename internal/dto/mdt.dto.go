@@ -193,6 +193,9 @@ type MdtBootstrap struct {
 	Operators  []MdtOperator  `json:"operators"` // active drivers with a PIN (no PIN hashes)
 	Current    *UnitStatusLog `json:"current"`
 	Position   *MdtPosition   `json:"position"` // last tracker position (nil = none yet)
+	// Zones: zona batas kecepatan & bahaya aktif. Tablet mengecek sendiri (tanpa sinyal) dan memberi
+	// peringatan ke operator saat mendekat / melebihi batas.
+	Zones []SpeedZone `json:"zones"`
 }
 
 // MdtStatusItem: one status change made on the tablet (maybe offline).

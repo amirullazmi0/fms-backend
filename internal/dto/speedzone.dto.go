@@ -5,7 +5,7 @@ package dto
 type SpeedZone struct {
 	ID       string  `json:"id"`
 	Name     string  `json:"name"`
-	Kind     string  `json:"kind"` // downhill | crossing | barge | other
+	Kind     string  `json:"kind"` // downhill | crossing | barge | other | hazard (bahaya: lubang, longsoran)
 	Lat      float64 `json:"lat"`
 	Lng      float64 `json:"lng"`
 	Radius   int     `json:"radius"` // meter
@@ -15,7 +15,7 @@ type SpeedZone struct {
 
 type UpsertSpeedZoneRequest struct {
 	Name     string  `json:"name" validate:"required,max=60"`
-	Kind     string  `json:"kind" validate:"required,oneof=downhill crossing barge other"`
+	Kind     string  `json:"kind" validate:"required,oneof=downhill crossing barge other hazard"`
 	Lat      float64 `json:"lat" validate:"gte=-90,lte=90"`
 	Lng      float64 `json:"lng" validate:"gte=-180,lte=180"`
 	Radius   int     `json:"radius" validate:"required,gte=10,lte=5000"`

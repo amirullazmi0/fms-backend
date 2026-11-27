@@ -49,12 +49,13 @@ type MdtUsecase interface {
 type mdtUsecase struct {
 	repo     repository.MdtRepository
 	tripRepo repository.TripRepository
+	zones    repository.SpeedZoneRepository
 	tracker  *tracker.Tracker
 	tz       string
 }
 
-func NewMdtUsecase(repo repository.MdtRepository, tripRepo repository.TripRepository, t *tracker.Tracker, tz string) MdtUsecase {
-	return &mdtUsecase{repo: repo, tripRepo: tripRepo, tracker: t, tz: tz}
+func NewMdtUsecase(repo repository.MdtRepository, tripRepo repository.TripRepository, zones repository.SpeedZoneRepository, t *tracker.Tracker, tz string) MdtUsecase {
+	return &mdtUsecase{repo: repo, tripRepo: tripRepo, zones: zones, tracker: t, tz: tz}
 }
 
 func (u *mdtUsecase) unit(imei string) (dto.MdtUnit, bool) {
@@ -255,6 +256,14 @@ func (u *mdtUsecase) Bootstrap(ctx context.Context, imei, tabletID string) (*dto
 	now := time.Now().UnixMilli()
 	out := &dto.MdtBootstrap{ServerTime: now, Unit: unit, Duty: duty, DelayCodes: codes, Operators: ops}
 	out.Position = u.Position(imei)
+	out.Zones = []dto.SpeedZone{}
+	if u.zones != nil {
+		zones, err := u.zones.List(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		out.Zones = zones
+	}
 	if duty != nil && duty.StartedAt != nil {
 		rep, err := u.tripRepo.Report(ctx, "truck", dto.TripFilter{From: *duty.StartedAt, To: now, Imei: imei, ShiftID: duty.ShiftID}, u.tz)
 		if err != nil {
